@@ -216,9 +216,6 @@ input[type=range]{width:100%;accent-color:var(--forest);margin:8px 0}
   <div id="screens">
     <section class="screen" id="scr-splash"><div class="screen-body" style="padding:0"><div class="splash-wrap"><div class="splash-logo" id="splash-logo"></div><h1 style="font-size:28px">HomeBrewer</h1><p class="body-sm muted">Seduh dengan tenang, catat setiap cangkir</p></div></div></section>
     <section class="screen" id="scr-welcome"><div class="screen-body" id="body-welcome" style="padding:0"></div></section>
-    <section class="screen" id="scr-signup"><div class="appbar"><button class="icon-btn" data-back aria-label="Kembali" id="back-signup"></button><div class="col"><h2>Daftar</h2><div class="appbar-sub">Mulai perjalanan seduhmu</div></div></div><div class="screen-body" id="body-signup"></div></section>
-    <section class="screen" id="scr-login"><div class="appbar"><button class="icon-btn" data-back aria-label="Kembali" id="back-login"></button><div class="col"><h2>Masuk</h2><div class="appbar-sub">Selamat datang kembali</div></div></div><div class="screen-body" id="body-login"></div></section>
-    <section class="screen" id="scr-forgot"><div class="appbar"><button class="icon-btn" data-back aria-label="Kembali" id="back-forgot"></button><div class="col"><h2>Lupa Kata Sandi</h2><div class="appbar-sub">Atur ulang akunmu</div></div></div><div class="screen-body" id="body-forgot"></div></section>
     <section class="screen" id="scr-home"><div class="screen-body" id="body-home"></div></section>
     <section class="screen" id="scr-recipes"><div class="screen-body" id="body-recipes"></div></section>
     <section class="screen" id="scr-recipeDetail"><div class="appbar" style="position:absolute;top:8px;left:14px;right:14px;z-index:5;padding:0" id="appbar-recipeDetail"></div><div class="screen-body" id="body-recipeDetail" style="padding-top:0"></div></section>
@@ -268,11 +265,9 @@ const ICONS = {
   gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>',
   edit:'<path d="M4 20h4L20 8l-4-4L4 16z"/><path d="M14 6l4 4"/>',
   info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
-  logout:'<path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/>',
   msg:'<path d="M21 12a8 8 0 01-11.6 7.1L4 20l1-5A8 8 0 1121 12z"/>',
   bookmark:'<path d="M6 3h12v18l-6-4-6 4z"/>',
   trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/>',
-  lock:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 018 0v3"/>',
   star:'<path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5-5.8-3-5.8 3 1.1-6.5L2.6 9.4l6.5-.9z"/>',
   drop:'<path d="M12 2s6 6.5 6 11a6 6 0 11-12 0c0-4.5 6-11 6-11z"/>',
   spark:'<path d="M12 2l2 7 7 2-7 2-2 7-2-7-7-2 7-2z"/>',
@@ -460,7 +455,18 @@ function syncExp(){
 }
 function getExp(){ return STORE.get('hb_exp',0); }
 function getUser(){ return STORE.get('hb_user',null); }
-function isLoggedIn(){ const u=getUser(); return !!(u && u.loggedIn); }
+function startDemo(){
+  const u=getUser()||{};
+  STORE.set('hb_user',{
+    name:typeof u.name==='string' && u.name.trim()?u.name:'Pengguna Demo',
+    email:typeof u.email==='string' && u.email.trim()?u.email:'demo@homebrewer.id',
+    avatar:typeof u.avatar==='number'?u.avatar:0,
+    joined:u.joined||dayOffset(0),
+    loggedIn:true
+  });
+  getJournals(); syncExp();
+  go('home',{reset:true});
+}
 
 const state = {
   screen:'splash', history:[], recipesFilter:'Semua', recipeQuery:'',
@@ -470,7 +476,7 @@ const state = {
   brew:null, timer:null, survey:{}, editAvatar:0, notif:true, modalConfirm:null
 };
 
-const PUBLIC = ['splash','welcome','signup','login','forgot'];
+const INTRO = ['splash','welcome'];
 const TABS = ['home','recipes','journal','profile'];
 const el = id => document.getElementById(id);
 const $ = (sel,root) => (root||document).querySelector(sel);
@@ -485,7 +491,6 @@ function tabFor(s){
 function go(id,opts){
   opts=opts||{};
   if(!el('scr-'+id)) return;
-  if(!isLoggedIn() && !PUBLIC.includes(id)) id='login';
   if(opts.reset){ state.history=[id]; }
   else{
     if(state.screen!=='splash' && state.screen!==id) state.history.push(state.screen);
@@ -501,14 +506,13 @@ function back(){
     state.history.pop();
     state.screen=state.history[state.history.length-1];
   }else{
-    state.screen=isLoggedIn()?'home':'welcome';
+    state.screen='home';
   }
   render();
 }
 function render(keepScroll){
   $$('.screen').forEach(s=>s.classList.toggle('active',s.id==='scr-'+state.screen));
-  const logged=isLoggedIn();
-  el('bottom-nav').classList.toggle('hidden',!logged || PUBLIC.includes(state.screen));
+  el('bottom-nav').classList.toggle('hidden',INTRO.includes(state.screen));
   const activeTab=tabFor(state.screen);
   TABS.forEach(t=>el('nav-'+t).classList.toggle('active',t===activeTab));
   const body=$('#scr-'+state.screen+' .screen-body');
@@ -555,7 +559,7 @@ function paramGrid(r){
 function renderStaticIcons(){
   el('splash-logo').innerHTML=cupSvg(52);
   el('fab-add').innerHTML=ic('plus',24);
-  ['signup','login','forgot','brew','calculator','journalDetail','journalForm','progress','mastery','editProfile','settings','survey'].forEach(s=>{
+  ['brew','calculator','journalDetail','journalForm','progress','mastery','editProfile','settings','survey'].forEach(s=>{
     el('back-'+s).innerHTML=ic('back',20);
   });
   const navIcons={home:'home',recipes:'book',journal:'journal',profile:'user'};
@@ -585,47 +589,8 @@ RENDERERS.welcome = function(){
         '<span class="badge badge-muted">Jurnal Offline</span>'+
       '</div>'+
       '<div style="margin-top:auto;padding-top:24px">'+
-        '<button class="btn btn-primary btn-block" data-go="signup">Mulai '+ic('arrow',17)+'</button>'+
-        '<button class="btn btn-block" style="margin-top:10px;color:var(--brown-secondary);font-size:12.5px" data-go="login">Sudah punya akun? <strong style="margin-left:4px;color:var(--forest)">Masuk</strong></button>'+
+        '<button class="btn btn-primary btn-block" data-action="startDemo">Mulai '+ic('arrow',17)+'</button>'+
       '</div>'+
-    '</div>';
-};
-
-RENDERERS.signup = function(){
-  el('body-signup').innerHTML=
-    '<div class="clay pad">'+
-      '<h3 class="h3">Buat akun baru</h3><p class="body-sm muted" style="margin-top:4px">Data seduhan tersimpan di perangkat ini.</p>'+
-      '<div class="field"><label for="su-name">Nama</label><input class="input" id="su-name" placeholder="Nama panggilanmu" autocomplete="name"></div>'+
-      '<div class="field"><label for="su-email">Email</label><input class="input" id="su-email" type="email" placeholder="nama@email.com" autocomplete="email"></div>'+
-      '<div class="field"><label for="su-pass">Kata sandi</label><input class="input" id="su-pass" type="password" placeholder="Minimal 6 karakter" autocomplete="new-password"></div>'+
-      '<div class="field"><label for="su-conf">Konfirmasi kata sandi</label><input class="input" id="su-conf" type="password" placeholder="Ulangi kata sandi" autocomplete="new-password"></div>'+
-      '<div class="err" id="su-err"></div>'+
-      '<button class="btn btn-primary btn-block" style="margin-top:14px" data-action="doSignup">Daftar</button>'+
-      '<p class="body-sm muted" style="text-align:center;margin-top:14px">Sudah punya akun? <button class="link" data-go="login">Masuk</button></p>'+
-    '</div>';
-};
-RENDERERS.login = function(){
-  el('body-login').innerHTML=
-    '<div class="clay pad">'+
-      '<h3 class="h3">Selamat datang kembali</h3><p class="body-sm muted" style="margin-top:4px">Masuk untuk melanjutkan jurnalmu.</p>'+
-      '<div class="field"><label for="li-email">Email</label><input class="input" id="li-email" type="email" placeholder="nama@email.com" autocomplete="email"></div>'+
-      '<div class="field"><label for="li-pass">Kata sandi</label><input class="input" id="li-pass" type="password" placeholder="Minimal 6 karakter" autocomplete="current-password"></div>'+
-      '<div class="err" id="li-err"></div>'+
-      '<div style="text-align:right;margin-top:8px"><button class="link" data-go="forgot">Lupa kata sandi?</button></div>'+
-      '<button class="btn btn-primary btn-block" style="margin-top:14px" data-action="doLogin">Masuk</button>'+
-      '<p class="body-sm muted" style="text-align:center;margin-top:14px">Belum punya akun? <button class="link" data-go="signup">Daftar</button></p>'+
-    '</div>';
-};
-RENDERERS.forgot = function(){
-  el('body-forgot').innerHTML=
-    '<div class="clay pad">'+
-      '<div class="menu-icon" style="width:46px;height:46px;margin-bottom:12px">'+ic('lock',22)+'</div>'+
-      '<h3 class="h3">Atur ulang kata sandi</h3><p class="body-sm muted" style="margin-top:4px">Masukkan email akunmu, kami akan mengirim tautan pemulihan (simulasi).</p>'+
-      '<div class="field"><label for="fg-email">Email</label><input class="input" id="fg-email" type="email" placeholder="nama@email.com"></div>'+
-      '<div class="err" id="fg-err"></div>'+
-      '<div class="err" id="fg-ok" style="color:var(--forest)"></div>'+
-      '<button class="btn btn-primary btn-block" style="margin-top:14px" data-action="doForgot">Kirim Tautan</button>'+
-      '<button class="btn btn-outline btn-block" style="margin-top:10px" data-go="login">Kembali ke Masuk</button>'+
     '</div>';
 };
 
@@ -1068,8 +1033,7 @@ RENDERERS.profile = function(){
     {icon:'gear',label:'Pengaturan',action:'go',to:'settings',sage:true},
     {icon:'msg',label:'Isi Survey (Google Form)',action:'openSurvey',sage:true},
     {icon:'msg',label:'Beri Masukan Cepat',action:'go',to:'survey'},
-    {icon:'info',label:'Kredit',action:'credits',sage:true},
-    {icon:'logout',label:'Keluar',action:'logout'}
+    {icon:'info',label:'Kredit',action:'credits',sage:true}
   ];
   el('body-profile').innerHTML=
     '<div style="padding:8px 0 14px"><h1 class="h1" style="font-size:26px">Profil</h1></div>'+
@@ -1171,10 +1135,8 @@ RENDERERS.settings = function(){
       '<div class="menu-row"><span class="menu-icon sage">'+ic('gear',18)+'</span><span class="col"><strong style="font-size:13px">Notifikasi pengingat</strong>'+
         '<span class="body-xs muted">Pengingat seduh harian (simulasi)</span></span>'+
         '<button class="toggle '+(s.notif?'on':'')+'" data-action="toggleNotif" aria-label="Notifikasi"></button></div>'+
-      '<div class="menu-row" data-action="changePassword"><span class="menu-icon">'+ic('lock',18)+'</span><span class="col" style="font-weight:600;font-size:13.5px">Ganti Kata Sandi</span>'+ic('arrow',15)+'</div>'+
       '<div class="menu-row" data-action="credits"><span class="menu-icon sage">'+ic('info',18)+'</span><span class="col" style="font-weight:600;font-size:13.5px">Kredit</span>'+ic('arrow',15)+'</div>'+
-    '</div>'+
-    '<button class="btn btn-outline btn-block" style="margin-top:20px;color:var(--error)" data-action="logout">'+ic('logout',17)+' Keluar</button>';
+    '</div>';
 };
 
 const SURVEY_URL = 'https://forms.gle/ZacgJyY6v4SgRsQs5';
@@ -1230,63 +1192,6 @@ function creditsModal(){
     '<ul class="credit-list"><li>Playfair Display &amp; Plus Jakarta Sans — SIL Open Font License 1.1 (fonts.google.com)</li></ul>'+
     '<button class="btn btn-primary btn-block" style="margin-top:18px" data-action="closeModal">Tutup</button>');
 }
-function changePasswordModal(){
-  openModal('<h3 class="h3" style="font-size:19px">Ganti Kata Sandi</h3>'+
-    '<div class="field"><label>Kata sandi saat ini</label><input class="input" id="cp-old" type="password"></div>'+
-    '<div class="field"><label>Kata sandi baru</label><input class="input" id="cp-new" type="password" placeholder="Minimal 6 karakter"></div>'+
-    '<div class="field"><label>Konfirmasi kata sandi baru</label><input class="input" id="cp-conf" type="password"></div>'+
-    '<div class="err" id="cp-err"></div>'+
-    '<div class="row" style="margin-top:14px"><button class="btn btn-outline col" data-action="closeModal">Batal</button>'+
-    '<button class="btn btn-primary col" data-action="doChangePassword">Simpan</button></div>');
-}
-function logout(){
-  confirmModal('Keluar dari akun?','Data jurnal lokal tetap tersimpan di perangkat ini.','Keluar',()=>{
-    localStorage.removeItem('hb_user');
-    closeModal();
-    toast('Kamu telah keluar');
-    go('welcome',{reset:true});
-  });
-}
-
-const EMAIL_RE=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-function doSignup(){
-  const name=el('su-name').value.trim(), email=el('su-email').value.trim(), pass=el('su-pass').value, conf=el('su-conf').value;
-  let err='';
-  if(!name) err='Nama wajib diisi.';
-  else if(!EMAIL_RE.test(email)) err='Format email tidak valid.';
-  else if(pass.length<6) err='Kata sandi minimal 6 karakter.';
-  else if(pass!==conf) err='Konfirmasi kata sandi tidak cocok.';
-  if(err){ el('su-err').textContent=err; return; }
-  STORE.set('hb_user',{name,email,password:pass,avatar:0,joined:dayOffset(0),loggedIn:true});
-  getJournals(); syncExp();
-  toast('Akun berhasil dibuat');
-  go('home',{reset:true});
-}
-function doLogin(){
-  const email=el('li-email').value.trim(), pass=el('li-pass').value;
-  let err='';
-  if(!EMAIL_RE.test(email)) err='Format email tidak valid.';
-  else if(pass.length<6) err='Kata sandi minimal 6 karakter.';
-  else{
-    const stored=getUser();
-    if(stored && stored.email && (stored.email.toLowerCase()!==email.toLowerCase() || stored.password!==pass))
-      err='Email atau kata sandi salah.';
-  }
-  if(err){ el('li-err').textContent=err; return; }
-  const stored=getUser()||{};
-  STORE.set('hb_user',{name:stored.name||email.split('@')[0].replace(/[._-]/g,' '),email,password:pass,
-    avatar:stored.avatar!=null?stored.avatar:0,joined:stored.joined||dayOffset(0),loggedIn:true});
-  getJournals(); syncExp();
-  toast('Selamat datang kembali');
-  go('home',{reset:true});
-}
-function doForgot(){
-  const email=el('fg-email').value.trim();
-  if(!EMAIL_RE.test(email)){ el('fg-err').textContent='Format email tidak valid.'; el('fg-ok').textContent=''; return; }
-  el('fg-err').textContent='';
-  el('fg-ok').textContent='Tautan atur ulang dikirim ke '+email+' (simulasi).';
-  toast('Tautan pemulihan dikirim');
-}
 function saveProfile(){
   const name=el('ep-name').value.trim();
   if(!name){ el('ep-err').textContent='Nama wajib diisi.'; return; }
@@ -1319,9 +1224,7 @@ document.addEventListener('click',e=>{
   if(!btn) return;
   const a=btn.getAttribute('data-action'), v=btn.getAttribute('data-val'), id=btn.getAttribute('data-id');
   switch(a){
-    case 'doSignup': doSignup(); break;
-    case 'doLogin': doLogin(); break;
-    case 'doForgot': doForgot(); break;
+    case 'startDemo': startDemo(); break;
     case 'recipeFilter': state.recipesFilter=v; RENDERERS.recipes(); break;
     case 'openRecipe': state.activeRecipe=id; go('recipeDetail'); break;
     case 'brewPicker': {
@@ -1389,7 +1292,6 @@ document.addEventListener('click',e=>{
     case 'saveJournal': saveJournal(); break;
     case 'menu':
       if(v==='credits') creditsModal();
-      else if(v==='logout') logout();
       break;
     case 'chooseAvatar':
       state.editAvatar=Number(v);
@@ -1399,16 +1301,7 @@ document.addEventListener('click',e=>{
     case 'toggleNotif': {
       const s=getSettings(); s.notif=!s.notif; STORE.set('hb_settings',s); RENDERERS.settings(); break;
     }
-    case 'changePassword': changePasswordModal(); break;
-    case 'doChangePassword': {
-      const u=getUser()||{}, old=el('cp-old').value, nw=el('cp-new').value, cf=el('cp-conf').value;
-      if(old!==u.password){ el('cp-err').textContent='Kata sandi saat ini salah.'; break; }
-      if(nw.length<6){ el('cp-err').textContent='Kata sandi baru minimal 6 karakter.'; break; }
-      if(nw!==cf){ el('cp-err').textContent='Konfirmasi tidak cocok.'; break; }
-      u.password=nw; STORE.set('hb_user',u); closeModal(); toast('Kata sandi diperbarui'); break;
-    }
     case 'credits': creditsModal(); break;
-    case 'logout': logout(); break;
     case 'surveyPick': {
       const q=Number(btn.getAttribute('data-q'));
       state.survey.answers=state.survey.answers||{};
@@ -1458,7 +1351,7 @@ document.addEventListener('change',e=>{
 renderStaticIcons();
 getJournals(); syncExp();
 render();
-setTimeout(()=>{ go(isLoggedIn()?'home':'welcome',{reset:true}); },1200);
+setTimeout(()=>{ go(getUser()?'home':'welcome',{reset:true}); },1200);
 
 
 
